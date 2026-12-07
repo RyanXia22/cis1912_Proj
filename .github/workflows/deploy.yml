@@ -1,0 +1,62 @@
+# Release pipeline: on every push to main, test then ship a blue/green
+# deployment. Also supports manual runs (workflow_dispatch), where you can
+# choose to ship the release as "broken" to demo the automatic rollback.
+#
+# AWS credentials come from GitHub's OIDC federation with the IAM role in
+# infra/iam.tf - no access keys are stored anywhere. After `make infra`, set
+# these repository variables (Settings > Secrets and variables > Actions):
+#
+#   AWS_DEPLOY_ROLE_ARN  <- terraform output github_actions_role_arn
+#   AWS_REGION           <- terraform variable region (default us-east-1)
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      failure_mode:
+        description: "Ship this release as ok or broken (broken demos the automatic rollback)"
+        type: choice
+        options: [ok, broken]
+        default: ok
+
+# One production deploy at a time; queue anything that arrives mid-deploy.
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # OIDC federation with AWS
+  contents: read
+
+jobs:
+  release:
+    name: test + blue/green release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests before shipping
+        run: |
+          pip install -r app/requirements-dev.txt
+          pytest app/tests -q
+
+      - name: Build, push, and deploy (blue/green with auto-rollback)
+        run: scripts/deploy.sh --failure-mode "${{ github.event.inputs.failure_mode || 'ok' }}"
+
+      - name: Show the outcome
+        if: always()
+        run: |
+          echo "Deployment finished. If the release was broken, this step is"
+          echo "red on purpose: the pipeline fails while production heals itself."

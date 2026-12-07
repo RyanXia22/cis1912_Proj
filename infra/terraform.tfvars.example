@@ -1,0 +1,14 @@
+# Copy to infra/terraform.tfvars (gitignored) and edit. Every value below
+# already has a working default; you only need the github_repo one for
+# deploys triggered from GitHub Actions (local `make release` works
+# without it).
+
+# GitHub repository allowed to assume the deploy role:
+github_repo = "your-github-username/cis1912-final-project"
+
+# Where alarm notifications go (needs sns:CreateTopic; leave unset if the
+# account denies SNS - alarms still drive the auto-rollback without it):
+# alarm_email = "you@example.com"
+
+# Everything else (region, project_name, desired_count, bake_minutes) has a
+# sensible default - see variables.tf.

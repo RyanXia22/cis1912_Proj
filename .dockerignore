@@ -1,0 +1,18 @@
+# Keep the image small and the build context clean: only app/ goes in.
+.git
+.github
+.venv
+__pycache__
+**/__pycache__
+app/tests
+.pytest_cache
+*.pyc
+infra
+scripts
+docs
+.gitignore
+.dockerignore
+docker-compose.yml
+Makefile
+README.md
+WRITEUP.md

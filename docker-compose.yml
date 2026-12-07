@@ -1,0 +1,16 @@
+# Local development environment: the same image that runs on ECS Fargate.
+#
+#   make run         # boot the app healthy on http://localhost:8000
+#   make run-broken  # boot it with FAILURE_MODE=broken: 500s everywhere,
+#                    # the same failure mode that triggers a production rollback
+services:
+  app:
+    build:
+      context: .
+      args:
+        APP_VERSION: local-dev
+    image: selfhealing:local
+    ports:
+      - "8000:8000"
+    environment:
+      FAILURE_MODE: ${FAILURE_MODE:-ok}

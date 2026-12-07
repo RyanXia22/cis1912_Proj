@@ -1,0 +1,21 @@
+# terraform
+# (.terraform.lock.hcl is NOT ignored: committing it pins provider versions,
+# which is part of the reproducibility story)
+.terraform/
+*.tfstate
+*.tfstate.*
+infra/_backend.tf
+infra/terraform.tfvars
+crash.log
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+app/tests/__pycache__/
+
+# misc
+.DS_Store
+*.log
+.claude/

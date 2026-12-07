@@ -1,0 +1,59 @@
+# CI for every pull request (and pushes to main): run the unit tests, prove
+# the Docker image builds, and validate the Terraform.
+#
+# Deliberately credential-free: forked PRs get the full check suite without
+# needing any AWS secrets.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r app/requirements-dev.txt
+
+      - name: Run tests
+        run: pytest app/tests -q
+
+  docker:
+    name: docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build --build-arg APP_VERSION=ci -t selfhealing:ci .
+
+  terraform:
+    name: terraform fmt + validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Check formatting
+        run: terraform -chdir=infra fmt -check -recursive
+
+      # No backend config in CI (infra/_backend.tf is gitignored and
+      # account-specific), so init skips the backend.
+      - name: Init
+        run: terraform -chdir=infra init -backend=false -input=false
+
+      - name: Validate
+        run: terraform -chdir=infra validate
